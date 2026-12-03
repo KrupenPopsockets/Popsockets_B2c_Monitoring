@@ -1,0 +1,28 @@
+# Storefront journeys: browser checks of the live shop every 15 minutes (tests/storefront).
+# Self-contained: everything it runs is in this project, so the image runs on any host.
+#
+# The image's Playwright version must match @playwright/test in package.json (its browsers are
+# built in). Change both together.
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund && npm cache clean --force
+
+COPY tsconfig.json playwright.storefront.config.ts ./
+COPY src ./src
+COPY scripts ./scripts
+COPY config ./config
+COPY tests/storefront ./tests/storefront
+
+RUN mkdir -p state reports && chown -R pwuser:pwuser /app
+USER pwuser
+
+ENV STOREFRONT_INTERVAL_MINUTES=15
+
+# Healthy while a run finished in the last 3 intervals.
+HEALTHCHECK --interval=2m --timeout=10s --start-period=20m --retries=3 \
+  CMD node -e "const h=require('/app/state/storefront-heartbeat.json');process.exit(Date.now()-Date.parse(h.lastRunAt)<3*h.intervalMin*60000?0:1)"
+
+CMD ["node", "--import", "tsx", "scripts/storefront-scheduler.ts"]

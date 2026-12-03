@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order Monitor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23257de0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/app.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>SFCC Order Monitor</h1>
+      <span class="muted" id="sites"></span>
+    </div>
+    <div id="overall" class="pill">Loading…</div>
+    <form id="lookup" class="lookup" autocomplete="off">
+      <input id="lookup-input" placeholder="Look up order, e.g. PSA3148434" aria-label="Order number" pattern="[A-Za-z0-9_-]+" required>
+      <button type="submit">Look up</button>
+    </form>
+    <div class="topbar-right">
+      <span class="muted small" id="updated"></span>
+      <button id="notify-btn" class="ghost small" type="button" hidden>Enable desktop alerts</button>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="h-health">
+      <h2 id="h-health">Monitor health</h2>
+      <div class="tiles" id="health"></div>
+      <div id="gaps"></div>
+    </section>
+
+    <section aria-labelledby="h-issues">
+      <h2 id="h-issues">Open issues <span class="count" id="issue-count"></span></h2>
+      <div id="issues"></div>
+    </section>
+
+    <section aria-labelledby="h-checks">
+      <h2 id="h-checks">Checks <span class="muted small" id="checks-at"></span></h2>
+      <div class="checks" id="checks"></div>
+    </section>
+
+    <section aria-labelledby="h-storefront">
+      <div class="section-head">
+        <h2 id="h-storefront">Storefront <span class="muted small" id="sf-at"></span></h2>
+        <div class="seg" role="group" aria-label="Storefront range">
+          <button type="button" data-sf-range="24h" class="on">24 h</button>
+          <button type="button" data-sf-range="7d">7 days</button>
+          <button type="button" data-sf-range="20d">20 days</button>
+        </div>
+      </div>
+      <div id="verdict" class="verdict"></div>
+      <div class="tiles" id="sf-tiles"></div>
+      <div class="two-col sf-detail">
+        <div>
+          <h3 class="small">Journey time, seconds <span class="muted" id="sf-chart-note"></span></h3>
+          <div class="chart-box"><canvas id="sf-chart" aria-label="Time each storefront journey took per run"></canvas></div>
+        </div>
+        <div>
+          <h3 class="small">Steps <span class="muted">(latest run · usual)</span></h3>
+          <div class="table-wrap"><table id="sf-steps"></table></div>
+        </div>
+      </div>
+      <details class="small"><summary>Recent runs, with screenshots of failures</summary><div class="table-wrap"><table id="sf-runs"></table></div></details>
+    </section>
+
+    <div class="two-col">
+      <section aria-labelledby="h-flow">
+        <div class="section-head">
+          <h2 id="h-flow">Storefront order flow</h2>
+          <div class="seg" role="group" aria-label="Range">
+            <button type="button" data-range="24h" class="on">24 h</button>
+            <button type="button" data-range="7d">7 days</button>
+            <button type="button" data-range="20d">20 days</button>
+          </div>
+        </div>
+        <p class="muted small" id="flow-caption"></p>
+        <div class="chart-box"><canvas id="flow-chart" aria-label="Storefront orders per 30 minutes versus usual"></canvas></div>
+        <details class="small"><summary>Show as table</summary><div id="flow-table"></div></details>
+      </section>
+
+      <section aria-labelledby="h-pipeline">
+        <h2 id="h-pipeline">Order pipeline</h2>
+        <div class="tiles" id="pipeline"></div>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-zero">
+      <div class="section-head">
+        <h2 id="h-zero">$0 orders, last 5 days <span class="count" id="zero-count"></span></h2>
+        <label class="small"><input type="checkbox" id="zero-imported"> Include TikTok and other imported orders <span id="zero-hidden"></span></label>
+      </div>
+      <p class="muted small">Storefront orders with a total of $0 or less, by local day. Cancelled orders are left out<span id="zero-cancelled"></span>. Customer emails are looked up live from SCAPI and never saved.</p>
+      <div class="tiles" id="zero-days"></div>
+      <div class="table-wrap"><table id="zero-orders"></table></div>
+      <div class="pager small" id="zero-pager"></div>
+    </section>
+
+    <section aria-labelledby="h-pay">
+      <h2 id="h-pay">Payment methods</h2>
+      <div class="table-wrap"><table id="payments"></table></div>
+    </section>
+
+    <section aria-labelledby="h-findings">
+      <div class="section-head">
+        <h2 id="h-findings">Findings tracker</h2>
+        <label class="small"><input type="checkbox" id="show-fixed"> Show fixed</label>
+      </div>
+      <div class="table-wrap"><table id="findings"></table></div>
+      <details class="add-finding">
+        <summary>Add a finding</summary>
+        <form id="finding-form">
+          <input name="title" placeholder="Title" required maxlength="200">
+          <textarea name="detail" placeholder="What is wrong, and what we know" rows="2" maxlength="2000"></textarea>
+          <input name="orders" placeholder="Order numbers, comma-separated (optional)">
+          <button type="submit">Add</button>
+        </form>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="order-dialog">
+    <div class="dialog-head">
+      <h2 id="order-title">Order</h2>
+      <button type="button" class="ghost" id="order-close" aria-label="Close">✕</button>
+    </div>
+    <div id="order-body"></div>
+  </dialog>
+
+  <footer class="muted small">Read-only view of production orders · no customer data · data from the last monitor run (every 5 min)</footer>
+</body>
+</html>

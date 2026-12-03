@@ -1,0 +1,68 @@
+# docker compose up -d --build     start (and rebuild after code changes)
+# docker compose logs -f           watch runs
+# docker compose ps                health status
+# docker compose down              stop
+#
+# Dashboard: http://localhost:8080 (only reachable from this machine)
+services:
+  order-monitor:
+    build: .
+    image: order-monitor:latest
+    container_name: order-monitor
+    env_file: .env
+    environment:
+      MONITOR_INTERVAL_MINUTES: "5"
+    volumes:
+      # Shared with this folder, so `npm run report` and state/alert-state.json work from your Mac.
+      - ./state:/app/state
+      - ./reports:/app/reports
+      # Thresholds and baseline: edits (or a new `npm run discover`) apply from the next run, no rebuild.
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Browser checks of www.popsockets.com every 15 min (home → category → product → cart → checkout page).
+  # Never types an email, address, login or card; never places an order. Tests: tests/storefront.
+  storefront-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile.storefront
+    image: storefront-monitor:latest
+    container_name: storefront-monitor
+    env_file: .env          # only the alert settings are used; SCAPI values are not passed to the browser run
+    environment:
+      STOREFRONT_INTERVAL_MINUTES: "15"
+      STOREFRONT_OFFSET_MINUTES: "2"
+    volumes:
+      - ./state:/app/state
+      - ./reports:/app/reports
+      # config/storefront.ts (known product, shop URL): edits apply from the next run, no rebuild.
+      - ./config:/app/config:ro
+    shm_size: "1gb"         # Chromium needs more shared memory than Docker's 64 MB default
+    restart: unless-stopped
+    logging: *logging
+
+  dashboard:
+    image: order-monitor:latest
+    container_name: order-monitor-dashboard
+    depends_on: [order-monitor]
+    command: ["node", "--import", "tsx", "src/dashboard/server.ts"]
+    env_file: .env
+    environment:
+      DASHBOARD_HOST: "0.0.0.0"
+      DASHBOARD_PORT: "8080"
+      MONITOR_INTERVAL_MINUTES: "5"
+    ports:
+      # 127.0.0.1 = this Mac only. Don't change to 0.0.0.0 without putting a login in front.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./state:/app/state            # findings tracker is written here
+      - ./reports:/app/reports:ro
+      - ./config:/app/config:ro
+    # The image's health check watches the scheduler's heartbeat, which fits this service too.
+    restart: unless-stopped
+    logging: *logging

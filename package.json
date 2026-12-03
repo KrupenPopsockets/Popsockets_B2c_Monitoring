@@ -1,0 +1,29 @@
+{
+  "name": "production-order-monitoring",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only monitor for SFCC production orders (SCAPI Orders API + Playwright)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "discover": "tsx scripts/discover.ts",
+    "order": "tsx scripts/order.ts",
+    "scheduler": "tsx scripts/scheduler.ts",
+    "alert:test": "tsx scripts/test-alert.ts",
+    "dashboard": "tsx src/dashboard/server.ts",
+    "monitor": "playwright test --project=scapi-health --project=monitor",
+    "test:unit": "playwright test --project=unit",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report reports/html",
+    "storefront": "tsx scripts/storefront-scheduler.ts",
+    "zero-orders": "tsx scripts/zero-orders.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.0.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}
