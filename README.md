@@ -21,10 +21,10 @@ docker compose ps              # "healthy" = a run finished in the last 15 min
 docker compose down            # stop
 ```
 
-`state/`, `reports/` and `config/` are shared with this folder:
+`state/` and `reports/` are shared with this folder:
 
 - Run `npm run report` on your Mac to see the container's last run.
-- Edit `config/thresholds.ts`, or re-run discovery; the change applies from the next run without a rebuild.
+- `config/` is built into the images, not shared. After editing `config/thresholds.ts` or re-running discovery, rebuild with `docker compose up -d --build`.
 
 **Limit:** on a laptop, nothing is checked while the Mac sleeps or is offline. For 24/7 monitoring, run the same image on an always-on host (Azure Container Apps job, a VM, Kubernetes).
 
@@ -68,7 +68,7 @@ A third container, `storefront-monitor`, opens www.popsockets.com in Chromium ev
 **Self-contained:** everything is in this project, so the image runs on any host.
 
 - **Tests:** `tests/storefront/` (`shop.ts` = the steps and page locators, `fixtures.ts` = browser setup and guard, `journeys.spec.ts`).
-- **Settings:** [config/storefront.ts](config/storefront.ts) has the shop URL, known product, Global-e US cookies and user-agent tag. It is mounted into the container, so an edit applies from the next run.
+- **Settings:** [config/storefront.ts](config/storefront.ts) has the shop URL, known product, Global-e US cookies and user-agent tag. It is built into the image, so rebuild (`docker compose up -d --build`) after editing it.
 - **Playwright config:** `playwright.storefront.config.ts`. `Dockerfile.storefront` uses the Playwright image of the same version as `@playwright/test` in package.json (1.65.1). Change both together.
 - **Results:**
   - each run → `reports/storefront-runs.jsonl` (20 days)

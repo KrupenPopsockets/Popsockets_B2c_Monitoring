@@ -240,7 +240,7 @@ Two Docker containers share one image: **order-monitor** runs the 5-minute loop,
 | Rebuild the baseline (about 30 min) | `npm run discover` |
 | Send a test Teams card | `npm run alert:test` |
 
-**Changing limits:** edit `config/thresholds.ts`. The `config/` folder is shared with the container, so the change applies from the next run without a rebuild.
+**Changing limits:** edit `config/thresholds.ts`. The `config/` folder is built into the image, so rebuild with `docker compose up -d --build` to apply the change.
 
 **Environment settings**
 
