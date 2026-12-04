@@ -17,7 +17,7 @@ const result = await postToTeams(
     key: 'test',
     repeat: false,
     alert: {
-      title: 'Test alert from the order monitor (no action needed)',
+      title: 'Test alert from PopPulse (no action needed)',
       severity: 'warning',
       firstFailedAt: now,
       lastSentAt: now,

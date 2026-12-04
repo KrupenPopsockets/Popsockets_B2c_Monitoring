@@ -168,7 +168,7 @@ async function runOnce() {
 }
 
 async function main() {
-  log(`storefront scheduler: every ${intervalMin} min at +${offsetMin} min, ${shopUrl()}${once ? ' (once)' : ''}`);
+  log(`PopPulse storefront monitor: every ${intervalMin} min at +${offsetMin} min, ${shopUrl()}${once ? ' (once)' : ''}`);
   if (!existsSync(PLAYWRIGHT_CLI)) throw new Error(`Playwright not installed: ${PLAYWRIGHT_CLI} (run npm install)`);
   if (once) return runOnce();
 

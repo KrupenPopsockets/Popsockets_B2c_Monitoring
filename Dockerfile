@@ -1,4 +1,4 @@
-# SFCC production order monitor: runs the checks every 5 minutes.
+# PopPulse order monitor: runs the checks every 5 minutes.
 # Build and run with docker compose (see README "Run with Docker").
 FROM node:24-bookworm-slim
 

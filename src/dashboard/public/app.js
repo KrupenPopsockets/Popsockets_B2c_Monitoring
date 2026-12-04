@@ -1,4 +1,4 @@
-// Order monitor dashboard. Vanilla JS; Chart.js for the one chart.
+// PopPulse dashboard. Vanilla JS; Chart.js for the one chart.
 'use strict';
 
 const REFRESH_MS = 60_000;
@@ -59,7 +59,7 @@ function renderOverall() {
   else [cls, label] = ['good', data.openIssues.length ? 'Only known issues open' : 'All checks passing'];
   el.className = `pill status s-${cls}`;
   el.textContent = label;
-  document.title = `${active.length ? `(${active.length}) ` : ''}Order Monitor`;
+  document.title = `${active.length ? `(${active.length}) ` : ''}PopPulse`;
   $('sites').textContent = data.sites.join(', ');
   $('updated').textContent = `Page updated ${new Date().toLocaleTimeString()}`;
 }
@@ -421,7 +421,7 @@ function notifyNewCritical() {
   const crit = data.openIssues.filter((i) => i.severity === 'critical' && !isMuted(i));
   const keys = new Set(crit.map((i) => i.key));
   if (knownCritical && 'Notification' in window && Notification.permission === 'granted') {
-    for (const i of crit) if (!knownCritical.has(i.key)) new Notification('Order monitor: critical issue', { body: i.title });
+    for (const i of crit) if (!knownCritical.has(i.key)) new Notification('PopPulse: critical issue', { body: i.title });
   }
   knownCritical = keys;
   $('notify-btn').hidden = !('Notification' in window) || Notification.permission !== 'default';

@@ -1,10 +1,10 @@
-# SFCC Production Order Monitor — Technical Guide
+# PopPulse — Technical Guide
 
 As of 2026-12-02. Shared copy: [Claude Docs](https://claude.ai/artifact/Bhx3kKcNM6ys746zp4udQh)
 
 ## Overview
 
-Every 5 minutes, the monitor reads PopSockets' production SFCC orders (site AMER) through the SCAPI Orders API and runs 8 checks. A failing check becomes an alert and shows on a local dashboard. It is **read-only**: it never changes an order.
+PopPulse is a read-only monitor for PopSockets' production orders and storefront. Every 5 minutes, it reads PopSockets' production SFCC orders (site AMER) through the SCAPI Orders API and runs 8 checks. A failing check becomes an alert and shows on a local dashboard. It is **read-only**: it never changes an order.
 
 It answers four questions:
 

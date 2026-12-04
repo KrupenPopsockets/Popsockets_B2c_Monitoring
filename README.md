@@ -1,6 +1,6 @@
-# SFCC production order monitor
+# PopPulse
 
-A read-only monitor for SFCC production orders. Every 5 minutes it reads orders through the SCAPI Orders API (`checkout/orders/v1`, scope `sfcc.orders`) and runs a set of checks as Playwright tests. A failed check becomes an alert.
+PopPulse is a read-only monitor for PopSockets' SFCC production orders and storefront. Every 5 minutes it reads orders through the SCAPI Orders API (`checkout/orders/v1`, scope `sfcc.orders`) and runs a set of checks as Playwright tests. A failed check becomes an alert.
 
 ## Setup
 

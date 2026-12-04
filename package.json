@@ -1,8 +1,8 @@
 {
-  "name": "production-order-monitoring",
+  "name": "poppulse",
   "version": "0.1.0",
   "private": true,
-  "description": "Read-only monitor for SFCC production orders (SCAPI Orders API + Playwright)",
+  "description": "PopPulse: read-only monitor for SFCC production orders and the PopSockets storefront (SCAPI Orders API + Playwright)",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -1,4 +1,4 @@
-// Local dashboard for the order monitor.  npm run dashboard  →  http://localhost:8080
+// PopPulse dashboard.  npm run dashboard  →  http://localhost:8080
 //
 // Reads what the scheduler writes (state/, reports/). The only SCAPI calls are single-order
 // lookups (read-only). The only thing it changes is the findings tracker.
@@ -455,5 +455,5 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, HOST, () => console.log(`Order monitor dashboard: http://localhost:${PORT}  (listening on ${HOST})`));
+server.listen(PORT, HOST, () => console.log(`PopPulse dashboard: http://localhost:${PORT}  (listening on ${HOST})`));
 for (const s of ['SIGTERM', 'SIGINT'] as const) process.on(s, () => server.close(() => process.exit(0)));

@@ -40,7 +40,7 @@ export function teamsPayload(n: Notification) {
           body: [
             { type: 'TextBlock', text: headline(n), weight: 'Bolder', size: 'Medium', color, wrap: true },
             ...lines,
-            { type: 'TextBlock', text: 'SFCC production order monitor · npm run order -- <orderNo> for details', isSubtle: true, size: 'Small', spacing: 'Medium', wrap: true },
+            { type: 'TextBlock', text: 'PopPulse · SFCC production orders · npm run order -- <orderNo> for details', isSubtle: true, size: 'Small', spacing: 'Medium', wrap: true },
           ],
         },
       },

@@ -110,7 +110,7 @@ async function runChecks() {
 }
 
 async function main() {
-  log(`order monitor scheduler: every ${intervalMin} min${once ? ' (once)' : ''}`);
+  log(`PopPulse order monitor: every ${intervalMin} min${once ? ' (once)' : ''}`);
   if (once) return runChecks();
 
   const intervalMs = intervalMin * 60_000;
