@@ -72,7 +72,15 @@ function renderHealth() {
     tile('Last run', esc(ago(h.lastRunAt)), h.lastRunAt ? `${fmtTime(h.lastRunAt)} · ${h.lastRunOk ? badge('good', 'completed') : badge('critical', 'broken')}` : '', stale ? 'critical' : ''),
     tile('Runs in last 24 h', `${h.runs24h}<span class="muted small"> / ${h.expected24h}</span>`, h.broken24h ? badge('critical', `${h.broken24h} broken`) : badge(runsCls, runsCls === 'good' ? 'no gaps' : 'runs missing'), runsCls === 'good' ? '' : runsCls),
     tile('SCAPI fetch', data.lastRun.snapshotSeconds != null ? `${data.lastRun.snapshotSeconds} s` : '–', data.lastRun.snapshotAt ? `data as of ${fmtTime(data.lastRun.snapshotAt)}` : 'no data yet'),
-    tile('Baseline', data.baseline ? esc(fmtTime(data.baseline.generatedAt)) : 'none', data.baseline ? `${data.baseline.days} days of orders` : 'run npm run discover'),
+    tile(
+      'Baseline',
+      !data.baseline ? 'none' : data.baseline.learned ? `last ${data.baseline.learned.weeks} weeks` : esc(fmtTime(data.baseline.generatedAt)),
+      !data.baseline
+        ? 'run npm run discover'
+        : data.baseline.learned
+          ? `${data.baseline.learned.hours} of 168 weekday-hours learned; discovery ${esc(fmtTime(data.baseline.generatedAt))} fills the rest`
+          : `${data.baseline.days} days of orders`,
+    ),
   ].join('');
   const gaps = h.gaps;
   $('gaps').innerHTML = gaps.length
@@ -130,12 +138,23 @@ function siteMetrics() {
   return data.metrics ? Object.entries(data.metrics.sites) : [];
 }
 
+/** Newest storefront order, and how long a silence may last at this hour before "orders have not stopped" fails. */
+function lastOrderTile(m) {
+  if (m.lastFlowOrderAt === undefined) return '';
+  const limit = m.silenceLimitMinutes;
+  const silent = m.lastFlowOrderAt ? (Date.parse(data.metrics.at) - Date.parse(m.lastFlowOrderAt)) / 60_000 : Infinity;
+  const over = limit != null && silent > limit;
+  const sub = limit != null ? `alert after ${limit} min without one` : 'too quiet to judge';
+  return tile('Last storefront order', m.lastFlowOrderAt ? esc(ago(m.lastFlowOrderAt)) : 'over 3 h ago', over ? badge('critical', sub) : esc(sub), over ? 'critical' : '');
+}
+
 function renderPipeline() {
   const parts = siteMetrics().map(([site, m]) => {
     const head = data.sites.length > 1 ? `<h3 class="small">${esc(site)}</h3>` : '';
     return (
       head +
       `<div class="tiles">${[
+        lastOrderTile(m),
         tile('Orders, last hour', m.ordersLastHour, 'all channels'),
         tile('Waiting for export', m.readyForExport, m.readyStuck ? badge('critical', `${m.readyStuck} over ${data.limits.readyMaxMinutes} min`) : badge('good', 'none stuck'), m.readyStuck ? 'critical' : ''),
         tile('Export failed', m.exportFailed, 'last 7 days', m.exportFailed ? 'critical' : ''),

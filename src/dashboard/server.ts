@@ -256,7 +256,15 @@ function overview() {
     verdict: verdict(checks, storefront, new Set(Object.keys(alerts))),
     metrics,
     findings,
-    baseline: baseline ? { generatedAt: baseline.generatedAt, days: baseline.days } : null,
+    baseline: baseline
+      ? {
+          generatedAt: baseline.generatedAt,
+          days: baseline.days,
+          learned: baseline.learned
+            ? { weeks: baseline.learned.weeks, hours: Math.min(...Object.values(baseline.sites).map((s) => s.learnedHours ?? 0)) }
+            : null,
+        }
+      : null,
     limits: {
       flowWindowMinutes: thresholds.orderFlow.windowMinutes,
       paymentWindowMinutes: thresholds.paymentMix.windowMinutes,

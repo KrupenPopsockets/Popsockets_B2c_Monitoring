@@ -89,7 +89,8 @@ Each check is a Playwright test. **Critical** means orders or money are at risk 
 | Check | Severity | Fails when | Why this limit |
 | --- | --- | --- | --- |
 | SCAPI is reachable | Critical | The token or Orders API call fails. All other checks are skipped. | Without data nothing else can be judged |
-| Orders are arriving | Critical | 0 storefront orders in 30 min while ≥ 5 are expected | Night hours expect fewer than 5, so they are not judged |
+| Orders have not stopped | Critical | No storefront order for longer than a 1 in 10,000 chance at the usual rate for this hour, and at least 10 min | About 10 min at busy hours, 30+ min at the quietest. Replayed every 5 min over Nov 17–30: no false alarms (1 in 1,000 gave one) |
+| Orders are arriving | Critical | 0 storefront orders in 30 min while ≥ 5 are expected | Backstop for the check above |
 | Order volume is not abnormally low | Warning | Fewer than 25% of the usual count, when ≥ 12 are expected | Catches a partial outage (one browser, one region) |
 | Every usual payment method is taking orders | Critical | A method with ≥ 1% share has 0 orders in 2 h while ≥ 5 are expected | Retired methods (Braintree ApplePay, CREDIT_CARD) are ignored |
 | No orders stuck in "ready for export" | Critical | An order sits in ready for more than 60 min | Normal is 5–10 min |
@@ -214,7 +215,8 @@ Two Docker containers share one image: **order-monitor** runs the 5-minute loop,
 | `reports/metrics.jsonl` | Scheduler | 20 days | One line of numbers per run |
 | `reports/runs.jsonl` | Scheduler | 20 days | One line per run: passed, failed, duration |
 | `reports/last-run.json`, `reports/html/` | Playwright | Latest only | Full result of the last run |
-| `config/baseline.json` | Discovery | Until next discovery | Usual orders per weekday and hour, payment-method shares |
+| `state/order-counts.json` | Scheduler (seeded by `npm run baseline:seed`) | 35 days | Storefront and all orders per UTC hour. Counts only |
+| `config/baseline.json` | Discovery | Until next discovery | Payment-method shares, and the usual orders per weekday and hour for hours the learned baseline cannot fill yet |
 
 ## Running it
 
@@ -237,7 +239,8 @@ Two Docker containers share one image: **order-monitor** runs the 5-minute loop,
 | Open the last run report | `npm run report` |
 | Look up an order | `npm run order -- PSA3148434` (add `--json` for the full, redacted order) |
 | Run all checks once, by hand | `npm run monitor` |
-| Rebuild the baseline (about 30 min) | `npm run discover` |
+| Rebuild the discovery baseline and report (about 30 min) | `npm run discover` |
+| Seed the learned baseline with the last 28 days (about 10 min) | `npm run baseline:seed` |
 | Send a test Teams card | `npm run alert:test` |
 
 **Changing limits:** edit `config/thresholds.ts`. The `config/` folder is built into the image, so rebuild with `docker compose up -d --build` to apply the change.
@@ -278,7 +281,7 @@ The monitor can read orders but cannot change them, and it never stores customer
 | One search returns at most 10,000 orders | Large date ranges must be fetched in parts | Client splits the range by day automatically |
 | SCAPI does not say when an order entered a status | "Stuck" is measured from order creation | Roadmap item 2 |
 | No job-history endpoint | Export-job health is seen only through stuck orders | Roadmap item 3 |
-| Baseline includes Black Friday | "Usual" counts may be high in December | Re-run discovery in mid-December |
+| Learned baseline needs 2 weeks per weekday-hour | Until mid-December, Fri–Sun hours use the discovery baseline, which includes Black Friday | Fills in on its own; sale days are excluded in `learnedBaseline.excludeDays` |
 
 ## Roadmap
 
@@ -288,7 +291,7 @@ The monitor can read orders but cannot change them, and it never stores customer
 | 2 | Real time-in-status, from the 5-minute snapshots | Exact "in ready for 3 h 10 min" alerts | Next |
 | 3 | Export backlog trend and a "backlog growing for 30 min" alert | Catches a slow export job before orders cross 60 min | Next |
 | 4 | New anomaly checks: Signifyd REJECT/HOLD spike, $0 tax on US orders, $0-order spike, unexpected Adyen event codes | Catches silent integration failures | Planned |
-| 5 | Self-updating baseline from 20 days of history | No manual discovery runs | Around Dec 21 |
+| 5 | Self-updating baseline: median of the last 4 weeks per weekday-hour | No manual discovery runs | Done (Dec 4) |
 | 6 | Per-check repeat intervals, expiring "known" marks | Fewer, better-timed alerts | Planned |
 | 7 | Dashboard: finding history, CSV export, "what changed since yesterday" | Easier follow-up | Planned |
 | 8 | Automatic unit tests on every change | Catches regressions | Planned |

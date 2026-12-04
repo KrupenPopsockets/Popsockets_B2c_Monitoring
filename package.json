@@ -9,6 +9,7 @@
   },
   "scripts": {
     "discover": "tsx scripts/discover.ts",
+    "baseline:seed": "tsx scripts/seed-order-counts.ts",
     "order": "tsx scripts/order.ts",
     "scheduler": "tsx scripts/scheduler.ts",
     "alert:test": "tsx scripts/test-alert.ts",

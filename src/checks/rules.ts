@@ -132,6 +132,43 @@ export function judgeOrderFlow(recent: Order[], site: SiteBaseline | undefined, 
   return { kind: 'ok', actual, expected };
 }
 
+export interface SilenceVerdict {
+  kind: 'no-baseline' | 'ok' | 'silent';
+  /** Minutes since the newest order-flow order. With none in the snapshot: the lookback, a lower bound. */
+  silentMinutes: number;
+  /** Newest order-flow order (ISO), or null when none is in the snapshot. */
+  lastOrderAt: string | null;
+  /** Orders the baseline expected during the silence. */
+  expected: number;
+  /** A silence ending now alerts once longer than this (null: not within the lookback, the hour is too quiet). */
+  limitMinutes: number | null;
+}
+
+/**
+ * Has the order flow stopped? Orders arrive at random, so some silence is normal. Alert when the
+ * baseline expected so many orders during the silence that seeing none has less than
+ * `silence.maxChance` chance (Poisson: chance of 0 = e^-expected).
+ */
+export function judgeOrderSilence(recent: Order[], site: SiteBaseline | undefined, now: Date, t: Thresholds): SilenceVerdict {
+  const { maxChance, minMinutes } = t.orderFlow.silence;
+  const newest = Math.max(-Infinity, ...flowOrders(recent, t).map(createdAt));
+  const lastOrderAt = Number.isFinite(newest) ? new Date(newest).toISOString() : null;
+  const silentMinutes = lastOrderAt ? Math.max(0, (now.getTime() - newest) / MINUTE) : t.recentLookbackMinutes;
+  if (!site) return { kind: 'no-baseline', silentMinutes, lastOrderAt, expected: 0, limitMinutes: null };
+
+  const needed = -Math.log(maxChance);
+  const expected = expectedOrders(site, now, silentMinutes);
+  let limitMinutes: number | null = null;
+  for (let m = minMinutes; m <= t.recentLookbackMinutes; m++) {
+    if (expectedOrders(site, now, m) >= needed) {
+      limitMinutes = m;
+      break;
+    }
+  }
+  const silent = silentMinutes >= minMinutes && expected >= needed;
+  return { kind: silent ? 'silent' : 'ok', silentMinutes, lastOrderAt, expected, limitMinutes };
+}
+
 export interface MissingMethod {
   paymentMethodId: string;
   baselineShare: number;

@@ -8,6 +8,7 @@ import {
   flowOrders,
   inLastMinutes,
   isPlaced,
+  judgeOrderSilence,
   olderThanMinutes,
   paymentMethods,
 } from '../checks/rules.ts';
@@ -32,6 +33,9 @@ export interface SiteMetrics {
   /** Storefront orders created in the order-flow window (30 min). */
   flowActual: number;
   flowExpected: number | null;
+  /** Newest storefront order (ISO; null when none in the 3 h snapshot), and the silence that would alert right now. */
+  lastFlowOrderAt?: string | null;
+  silenceLimitMinutes?: number | null;
   /** All orders created in the last hour, and the status mix of the recent window. */
   ordersLastHour: number;
   recentByStatus: Record<string, number>;
@@ -85,9 +89,13 @@ export function computeSiteMetrics(
   const dataWindow = olderThanMinutes(inLastMinutes(recent, now, t.dataCompleteness.windowMinutes), now, t.dataCompleteness.graceMinutes)
     .filter((o) => isPlaced(o, t));
 
+  const silence = judgeOrderSilence(recent, base, now, t);
+
   return {
     flowActual: inLastMinutes(flowOrders(recent, t), now, t.orderFlow.windowMinutes).length,
     flowExpected: base ? +expectedOrders(base, now, t.orderFlow.windowMinutes).toFixed(1) : null,
+    lastFlowOrderAt: silence.lastOrderAt,
+    silenceLimitMinutes: silence.limitMinutes,
     ordersLastHour: inLastMinutes(recent, now, 60).length,
     recentByStatus,
     methods,

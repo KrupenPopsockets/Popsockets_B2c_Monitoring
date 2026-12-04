@@ -5,6 +5,7 @@
 //   - runs the Playwright checks (scapi-health, then monitor); the alert reporter sends alerts
 //   - logs one summary line
 //   - appends the run to reports/runs.jsonl (history)
+//   - records orders per hour in state/order-counts.json (the self-updating baseline)
 //   - writes state/heartbeat.json (used by the Docker health check)
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,6 +15,7 @@ import { thresholds } from '../config/thresholds.ts';
 import { loadBaseline } from '../src/baseline.ts';
 import { PROJECT_ROOT } from '../src/config.ts';
 import { appendWithRetention, computeMetrics, METRICS_FILE, RUNS_FILE } from '../src/monitor/metrics.ts';
+import { recordOrderCounts } from '../src/monitor/order-counts.ts';
 import { readSnapshot } from '../src/monitor/snapshot.ts';
 import { recordZeroOrders } from '../src/orders/zero.ts';
 
@@ -89,6 +91,7 @@ async function runChecks() {
     const snapshot = readSnapshot();
     if (snapshot && Date.parse(snapshot.takenAt) >= started - 5000) {
       appendWithRetention(METRICS_FILE, computeMetrics(snapshot, loadBaseline(), thresholds));
+      recordOrderCounts(snapshot, thresholds);
       const newZero = recordZeroOrders(
         Object.fromEntries(Object.entries(snapshot.sites).map(([site, s]) => [site, s.recent])),
         new Date(),

@@ -4,7 +4,7 @@ import { thresholds } from '../../config/thresholds.ts';
 import type { SiteBaseline } from '../../src/baseline.ts';
 import { cleanErrorMessage } from '../../src/alerts/alert-reporter.ts';
 import { reconcile, type CheckOutcome } from '../../src/alerts/state.ts';
-import { findDataProblems, findMissingPaymentMethods, judgeOrderFlow } from '../../src/checks/rules.ts';
+import { findDataProblems, findMissingPaymentMethods, judgeOrderFlow, judgeOrderSilence } from '../../src/checks/rules.ts';
 import { computeSiteMetrics } from '../../src/monitor/metrics.ts';
 import type { Order } from '../../src/scapi/types.ts';
 
@@ -63,6 +63,46 @@ test.describe('order flow', () => {
   test('imported TikTok orders do not count as storefront orders', () => {
     const tiktok = Array.from({ length: 20 }, (_, i) => order({ createdBy: 'tiktokorders@popsockets.com' }, i));
     expect(judgeOrderFlow(tiktok, flatBaseline(20, {}), NOW, thresholds)).toMatchObject({ kind: 'zero', actual: 0 });
+  });
+});
+
+test.describe('order silence', () => {
+  // 1 in 10,000 → alert once about 9.2 orders were expected during the silence.
+  test('a short gap at a busy hour is fine', () => {
+    const v = judgeOrderSilence([order({}, 4)], flatBaseline(60, {}), NOW, thresholds);
+    expect(v).toMatchObject({ kind: 'ok', limitMinutes: 10 }); // 60/h: 9.2 expected after ~9.2 min, floor 10
+    expect(v.silentMinutes).toBeCloseTo(4);
+  });
+
+  test('a silence longer than chance explains is "silent"', () => {
+    const v = judgeOrderSilence([order({}, 12), order({}, 40)], flatBaseline(60, {}), NOW, thresholds);
+    expect(v.kind).toBe('silent');
+    expect(v.expected).toBeCloseTo(12);
+    expect(v.lastOrderAt).toBe(minutesAgo(12));
+  });
+
+  test('the same silence at a quiet hour is fine', () => {
+    const v = judgeOrderSilence([order({}, 12)], flatBaseline(20, {}), NOW, thresholds);
+    expect(v).toMatchObject({ kind: 'ok', limitMinutes: 28 }); // 20/h: 9.2 expected after 27.6 min
+  });
+
+  test('never alerts under the minimum gap, however busy', () => {
+    expect(judgeOrderSilence([order({}, 9)], flatBaseline(600, {}), NOW, thresholds).kind).toBe('ok');
+  });
+
+  test('no storefront order in the whole snapshot counts as the full lookback', () => {
+    const tiktok = [order({ createdBy: 'tiktokorders@popsockets.com' }, 1)];
+    const v = judgeOrderSilence(tiktok, flatBaseline(20, {}), NOW, thresholds);
+    expect(v).toMatchObject({ kind: 'silent', lastOrderAt: null, silentMinutes: thresholds.recentLookbackMinutes });
+  });
+
+  test('an hour too quiet to judge has no limit', () => {
+    const v = judgeOrderSilence([], flatBaseline(2, {}), NOW, thresholds);
+    expect(v).toMatchObject({ kind: 'ok', limitMinutes: null }); // 6 expected in 3 h < 9.2
+  });
+
+  test('no baseline is reported as such', () => {
+    expect(judgeOrderSilence([order({}, 50)], undefined, NOW, thresholds).kind).toBe('no-baseline');
   });
 });
 

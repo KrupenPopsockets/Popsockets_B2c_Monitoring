@@ -7,7 +7,7 @@
 //   SCAPI order search never returns status created/failed, so payment declines are not visible here.
 
 export const thresholds = {
-  /** How far back the "recent orders" snapshot reaches. Must cover the longest window below. */
+  /** How far back the "recent orders" snapshot reaches. Must cover the longest window below, and is the longest silence the monitor can measure. */
   recentLookbackMinutes: 180,
 
   orderFlow: {
@@ -23,6 +23,37 @@ export const thresholds = {
     lowVolumeFraction: 0.25,
     /** ...but only when the baseline expects at least this many (avoids noise at night). */
     lowVolumeMinExpected: 12,
+    /**
+     * Critical: no storefront order for longer than chance explains. The silence allowed follows
+     * the usual rate for the hour: about 10 min at busy hours, 30+ min in the quietest ones.
+     * Replayed every 5 min over Nov 17–30: 1 in 1,000 raised 1 false alarm in 13 days; 1 in 10,000
+     * raised none. The 30-min "orders are arriving" check above stays as the backstop.
+     */
+    silence: {
+      /** Alert when a silence this long had less than this chance of happening by luck. */
+      maxChance: 1 / 10_000,
+      /** Never alert on a gap shorter than this (orders reach SCAPI search with a short delay). */
+      minMinutes: 10,
+    },
+  },
+
+  /**
+   * Self-updating baseline. Every run records storefront and all orders per UTC hour in
+   * state/order-counts.json. "Usual" for a weekday and hour is the median of the same hour in the
+   * last `weeks` weeks. config/baseline.json (discovery) fills hours with fewer than `minSamples`.
+   */
+  learnedBaseline: {
+    weeks: 4,
+    minSamples: 2,
+    /** Hours are recorded only once this many minutes have passed since they ended. */
+    settleMinutes: 10,
+    /** Hour counts older than this are dropped. */
+    keepDays: 35,
+    /**
+     * UTC days not counted as "usual": sales and holidays. Black Friday weekend 2026 had about 2x
+     * the orders of the week before. Add next year's sale days here.
+     */
+    excludeDays: ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01'] as string[],
   },
 
   paymentMix: {
