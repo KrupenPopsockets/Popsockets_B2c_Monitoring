@@ -94,6 +94,8 @@ function renderHealth() {
 function renderIssues() {
   const issues = [...data.openIssues].sort((a, b) => isMuted(a) - isMuted(b) || (a.severity === 'critical' ? -1 : 1));
   $('issue-count').textContent = issues.length;
+  const active = issues.filter((i) => !isMuted(i));
+  setTabBadge('overview', active.length, active.some((i) => i.severity === 'critical') ? 'critical' : 'warning');
   $('issues').innerHTML = issues.length
     ? issues
         .map((i) => {
@@ -439,6 +441,7 @@ async function renderZeroOrders() {
   const z = await api(`/api/zero-orders${imported ? '?imported=1' : ''}`);
   zeroData = z;
   $('zero-count').textContent = z.orders.length;
+  setTabBadge('zero', z.orders.length);
   $('zero-hidden').textContent = z.importedHidden ? `(${z.importedHidden} hidden)` : '';
   $('zero-cancelled').textContent = z.cancelledHidden ? ` (${z.cancelledHidden})` : '';
 
@@ -505,6 +508,77 @@ $('zero-imported').addEventListener('change', () => {
   renderZeroOrders();
 });
 
+// ---------- theme ----------
+const THEME_KEY = 'poppulse-theme';
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+const currentTheme = () => document.documentElement.dataset.theme || (systemDark.matches ? 'dark' : 'light');
+
+function updateThemeButton() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  const btn = $('theme-btn');
+  btn.querySelector('span').textContent = next === 'dark' ? '🌙' : '☀️';
+  btn.setAttribute('aria-label', `Switch to ${next} mode`);
+  btn.title = `Switch to ${next} mode`;
+}
+
+// Charts read their colours from CSS variables when drawn, so redraw them after a theme change.
+function onThemeChange() {
+  updateThemeButton();
+  if (data) Promise.all([renderFlow(), renderStorefrontHistory()]).catch(() => {});
+}
+
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem(THEME_KEY, next); } catch {}
+  onThemeChange();
+}
+
+// With no saved choice, follow the operating system's setting as it changes.
+systemDark.addEventListener('change', () => {
+  if (!document.documentElement.dataset.theme) onThemeChange();
+});
+updateThemeButton();
+
+// ---------- tabs ----------
+const TABS = ['overview', 'storefront', 'orders', 'zero', 'findings'];
+let activeTab = 'overview';
+
+function showTab(name, { focus = false, updateHash = true } = {}) {
+  if (!TABS.includes(name)) name = 'overview';
+  activeTab = name;
+  for (const t of TABS) {
+    const on = t === name;
+    const btn = $(`tabbtn-${t}`);
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;
+    $(`tab-${t}`).hidden = !on;
+  }
+  if (focus) $(`tabbtn-${name}`).focus();
+  if (updateHash && location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
+  // A chart drawn while its tab was hidden has no size; fit it now that it is visible.
+  if (name === 'orders') chart?.resize();
+  if (name === 'storefront') sfChart?.resize();
+}
+
+// Counts on the tabs, so problems on a hidden tab are still noticed.
+function setTabBadge(tab, n, tone = '') {
+  const el = $(`tab-badge-${tab}`);
+  el.hidden = !n;
+  el.textContent = n;
+  el.className = `tab-badge${n && tone ? ` ${tone}` : ''}`;
+}
+
+document.querySelector('.tabs').addEventListener('keydown', (e) => {
+  const i = TABS.indexOf(activeTab);
+  const next = { ArrowRight: TABS[(i + 1) % TABS.length], ArrowLeft: TABS[(i - 1 + TABS.length) % TABS.length], Home: TABS[0], End: TABS.at(-1) }[e.key];
+  if (!next) return;
+  e.preventDefault();
+  showTab(next, { focus: true });
+});
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1), { updateHash: false }));
+showTab(location.hash.slice(1) || 'overview', { updateHash: false });
+
 // ---------- load & events ----------
 async function load() {
   try {
@@ -528,6 +602,7 @@ async function load() {
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t) return;
+  if (t.dataset.tab) return showTab(t.dataset.tab);
   if (t.dataset.order) return showOrder(t.dataset.order);
   if (t.dataset.sfRange) {
     sfRange = t.dataset.sfRange;
@@ -554,6 +629,7 @@ document.addEventListener('click', async (e) => {
   }
   if (t.dataset.gotoFinding) {
     $('show-fixed').checked = true;
+    showTab('findings');
     renderFindings();
     return $(`finding-${t.dataset.gotoFinding}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -564,6 +640,7 @@ document.addEventListener('click', async (e) => {
     t.textContent = 'Saved ✓';
     setTimeout(load, 600);
   }
+  if (t.id === 'theme-btn') return toggleTheme();
   if (t.id === 'order-close') $('order-dialog').close();
   if (t.id === 'notify-btn') {
     await Notification.requestPermission();
