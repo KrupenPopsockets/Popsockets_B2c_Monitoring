@@ -1,5 +1,5 @@
 // Storefront journeys (tests/storefront): which shop to open and what to treat as "known good".
-// Mounted into the storefront-monitor container, so an edit applies from the next run without a rebuild.
+// Built into the storefront-monitor image: after an edit, rebuild with `docker compose up -d --build`.
 
 export const STOREFRONT = {
   /** Locale root of the shop. The journeys start at the site root (this path itself answers 404). */
