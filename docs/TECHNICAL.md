@@ -1,10 +1,10 @@
 # PopPulse — Technical Guide
 
-As of 2026-12-02. Shared copy: [Claude Docs](https://claude.ai/artifact/Bhx3kKcNM6ys746zp4udQh)
+As of 2026-12-05. Shared copy: [Claude Docs](https://claude.ai/artifact/Bhx3kKcNM6ys746zp4udQh)
 
 ## Overview
 
-PopPulse is a read-only monitor for PopSockets' production orders and storefront. Every 5 minutes, it reads PopSockets' production SFCC orders (site AMER) through the SCAPI Orders API and runs 8 checks. A failing check becomes an alert and shows on a local dashboard. It is **read-only**: it never changes an order.
+PopPulse is a read-only monitor for PopSockets' production orders and storefront. Every 5 minutes, it reads PopSockets' production SFCC orders (site AMER) through the SCAPI Orders API and runs 9 checks. A failing check becomes an alert and shows on a local dashboard. It is **read-only**: it never changes an order.
 
 It answers four questions:
 
@@ -177,7 +177,7 @@ The dashboard at **http://localhost:8080** shows everything the monitor knows on
 | Open issues | Failing checks and their orders. **Mark as known…** adds a note and greys the issue out | `reports/last-run.json`, `state/findings.json` |
 | Checks | Every check: passing, failing or skipped (with the reason) | `reports/last-run.json` |
 | Storefront order flow | Orders per 30 min against the usual, for 24 h, 7 days or 20 days | `reports/metrics.jsonl`, `config/baseline.json` |
-| Order pipeline | Waiting for export and stuck, export failed, exported and late, orders with missing data | latest metrics |
+| Order pipeline | Last storefront order (and how long a gap may last before the "orders have not stopped" alert), waiting for export and stuck, export failed, exported and late, orders with missing data | latest metrics |
 | Payment methods | Orders in the last 2 h against the usual, and the last order per method | latest metrics, `state/payment-last-seen.json` |
 | Findings tracker | Problems the team is following up, with status (open, investigating, known, fixed) and notes | `state/findings.json` |
 
@@ -185,7 +185,7 @@ The dashboard at **http://localhost:8080** shows everything the monitor knows on
 
 ## Code layout and data files
 
-Two Docker containers share one image: **order-monitor** runs the 5-minute loop, **dashboard** serves the web page. They share data through the `state/`, `reports/` and `config/` folders.
+Two Docker containers share one image: **order-monitor** runs the 5-minute loop, **dashboard** serves the web page. They share data through the `state/` and `reports/` folders. `config/` is built into the image.
 
 **Code**
 
@@ -287,7 +287,7 @@ The monitor can read orders but cannot change them, and it never stores customer
 
 | # | Improvement | Value | Status |
 | --- | --- | --- | --- |
-| 1 | Version control: git and a private repository | Code exists only on one Mac today | Next |
+| 1 | Version control: git and a private repository | Code exists only on one Mac today | Done (GitHub, Dec 3) |
 | 2 | Real time-in-status, from the 5-minute snapshots | Exact "in ready for 3 h 10 min" alerts | Next |
 | 3 | Export backlog trend and a "backlog growing for 30 min" alert | Catches a slow export job before orders cross 60 min | Next |
 | 4 | New anomaly checks: Signifyd REJECT/HOLD spike, $0 tax on US orders, $0-order spike, unexpected Adyen event codes | Catches silent integration failures | Planned |
