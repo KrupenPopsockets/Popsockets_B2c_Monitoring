@@ -433,16 +433,25 @@ function notifyNewCritical() {
 const ZERO_PAGE_SIZE = 25;
 let zeroData = null;
 let zeroPage = 0;
+let zeroSource = 'storefront'; // 'storefront' | 'tiktok'
 const localDay = (iso) => new Date(iso).toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
 const money = (n, cur) => (cur === 'USD' || !cur ? `$${n.toFixed(2)}` : `${n.toFixed(2)} ${esc(cur)}`);
 
 async function renderZeroOrders() {
-  const imported = $('zero-imported').checked;
-  const z = await api(`/api/zero-orders${imported ? '?imported=1' : ''}`);
+  const source = zeroSource;
+  const z = await api(`/api/zero-orders?source=${source}`);
+  if (source !== zeroSource) return; // switched while loading
   zeroData = z;
   $('zero-count').textContent = z.orders.length;
-  setTabBadge('zero', z.orders.length);
-  $('zero-hidden').textContent = z.importedHidden ? `(${z.importedHidden} hidden)` : '';
+  // TikTok orders are always $0 in SFCC, so only storefront ones count on the tab badge.
+  setTabBadge('zero', z.counts.storefront);
+  $('zero-n-storefront').textContent = z.counts.storefront;
+  $('zero-n-tiktok').textContent = z.counts.tiktok;
+  const tiktok = source === 'tiktok';
+  $('zero-title').textContent = tiktok ? 'TikTok orders' : '$0 orders';
+  $('zero-desc').textContent = tiktok
+    ? 'Orders imported from TikTok (TikTok takes the payment, so they are $0 in SFCC)'
+    : 'Storefront orders with a total of $0 or less';
   $('zero-cancelled').textContent = z.cancelledHidden ? ` (${z.cancelledHidden})` : '';
 
   // One tile per day, today first.
@@ -493,7 +502,7 @@ function renderZeroPage() {
     </tr>`);
   $('zero-orders').innerHTML = rows.length
     ? `<thead><tr><th>Created</th><th>Order</th><th>Email</th><th>Customer</th><th class="num">Total</th><th>Coupon / promotion</th><th>Payment</th><th>Status · payment · export</th><th>Created by</th></tr></thead><tbody>${rows.join('')}</tbody>`
-    : `<tbody><tr><td class="empty">No $0 orders in the last 5 days.</td></tr></tbody>`;
+    : `<tbody><tr><td class="empty">No ${zeroSource === 'tiktok' ? 'TikTok' : '$0'} orders in the last 5 days.</td></tr></tbody>`;
   document.getElementById('zero-note')?.remove();
   if (note) $('zero-orders').closest('.table-wrap').insertAdjacentHTML('beforebegin', `<div id="zero-note">${note}</div>`);
 
@@ -503,10 +512,6 @@ function renderZeroPage() {
        <button type="button" class="ghost small" data-zero-page="${zeroPage + 1}" ${zeroPage >= pages - 1 ? 'disabled' : ''}>Next ›</button>`
     : '';
 }
-$('zero-imported').addEventListener('change', () => {
-  zeroPage = 0;
-  renderZeroOrders();
-});
 
 // ---------- theme ----------
 const THEME_KEY = 'poppulse-theme';
@@ -608,6 +613,17 @@ document.addEventListener('click', async (e) => {
     sfRange = t.dataset.sfRange;
     document.querySelectorAll('[data-sf-range]').forEach((b) => b.classList.toggle('on', b === t));
     return renderStorefrontHistory();
+  }
+  if (t.dataset.zeroSource) {
+    if (t.dataset.zeroSource === zeroSource) return;
+    zeroSource = t.dataset.zeroSource;
+    zeroPage = 0;
+    document.querySelectorAll('[data-zero-source]').forEach((b) => {
+      b.classList.toggle('on', b === t);
+      b.setAttribute('aria-pressed', String(b === t));
+    });
+    clearTimeout(zeroTimer);
+    return renderZeroOrders();
   }
   if (t.dataset.zeroPage) {
     zeroPage = Number(t.dataset.zeroPage);

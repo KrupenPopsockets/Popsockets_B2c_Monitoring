@@ -161,6 +161,7 @@ a.order:hover, button.order:hover { text-decoration: underline; }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 4px 10px; }
 .seg button.on { background: var(--accent); color: #fff; }
+.seg button.on .muted { color: inherit; opacity: .85; }
 .chart-box { position: relative; height: 260px; }
 
 .table-wrap { overflow-x: auto; }

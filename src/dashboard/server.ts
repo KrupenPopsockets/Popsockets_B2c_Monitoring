@@ -333,13 +333,15 @@ const LIVE_TTL_MS = 30 * 60_000;
 const MAX_LOOKUPS = 25;
 const isCancelled = (status: string | null | undefined) => status === 'cancelled';
 
+export type ZeroSource = 'storefront' | 'tiktok';
+
 /**
  * $0 orders of the last ZERO_ORDERS_KEEP_DAYS days, newest first. Cancelled orders are left out
  * (by the saved status, and by the live status once looked up).
- * @param includeImported - also orders not created by the storefront (TikTok imports are $0 in SFCC
- *   because TikTok takes the payment, so they are hidden by default).
+ * @param source - 'storefront': orders created by the storefront. 'tiktok': orders imported from
+ *   TikTok (and any other non-storefront source); these are $0 in SFCC because TikTok takes the payment.
  */
-async function zeroOrders(includeImported: boolean) {
+async function zeroOrders(source: ZeroSource) {
   const days = ZERO_ORDERS_KEEP_DAYS;
   const cutoff = Date.now() - days * 86_400_000;
   const key = (z: ZeroOrder) => `${z.siteId}/${z.orderNo}`;
@@ -349,11 +351,11 @@ async function zeroOrders(includeImported: boolean) {
   };
   const storefront = new Set(thresholds.orderFlow.createdBy);
   const isStorefront = (z: ZeroOrder) => !storefront.size || storefront.has(z.createdBy ?? '');
+  const inSource = (z: ZeroOrder) => (source === 'storefront' ? isStorefront(z) : !isStorefront(z));
   const notCancelled = (z: ZeroOrder) => !isCancelled(liveCache.get(key(z))?.status ?? z.status);
 
   const inPeriod = loadZeroOrders().filter((z) => Date.parse(z.createdAt) >= cutoff);
-  const candidates = inPeriod.filter(notCancelled);
-  const queue = (includeImported ? candidates : candidates.filter(isStorefront)).filter((z) => !fresh(z)).slice(0, MAX_LOOKUPS);
+  const queue = inPeriod.filter(notCancelled).filter(inSource).filter((z) => !fresh(z)).slice(0, MAX_LOOKUPS);
   let lookupError: string | null = null;
   await Promise.all(
     Array.from({ length: 4 }, async () => {
@@ -375,11 +377,12 @@ async function zeroOrders(includeImported: boolean) {
   );
 
   const shown = inPeriod.filter(notCancelled);
-  const list = includeImported ? shown : shown.filter(isStorefront);
+  const list = shown.filter(inSource);
   return {
     days,
-    importedHidden: includeImported ? 0 : shown.length - list.length,
-    cancelledHidden: inPeriod.length - shown.length,
+    source,
+    counts: { storefront: shown.filter(isStorefront).length, tiktok: shown.filter((z) => !isStorefront(z)).length },
+    cancelledHidden: inPeriod.filter(inSource).length - list.length,
     lookupError,
     orders: list.map((z) => {
       const live = liveCache.get(key(z));
@@ -403,7 +406,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/history') return send(res, 200, history(url.searchParams.get('range') ?? '24h'));
     if (req.method === 'GET' && p === '/api/storefront/history') return send(res, 200, storefrontHistory(url.searchParams.get('range') ?? '24h'));
     if (req.method === 'GET' && p === '/api/zero-orders') {
-      return send(res, 200, await zeroOrders(url.searchParams.get('imported') === '1'));
+      return send(res, 200, await zeroOrders(url.searchParams.get('source') === 'tiktok' ? 'tiktok' : 'storefront'));
     }
 
     // Screenshot / trace of a failed storefront journey (folder names are written by the scheduler).
