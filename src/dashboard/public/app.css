@@ -75,9 +75,9 @@ input, textarea, select {
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand-title { display: flex; align-items: center; }
-.logo-for-light, .logo-for-dark { display: block; height: 38px; width: auto; }
+.logo-for-light, .logo-for-dark { display: block; height: 26px; width: auto; }
 .logo-for-dark { display: none; }
-/* Dark theme: the same logo with its black parts turned light, so "Pop" stays readable. */
+/* Dark theme: the logo with light lettering (logo-dark.svg); light theme: dark lettering (logo-light.svg). */
 :root[data-theme="dark"] .logo-for-light { display: none; }
 :root[data-theme="dark"] .logo-for-dark { display: block; }
 @media (prefers-color-scheme: dark) {
