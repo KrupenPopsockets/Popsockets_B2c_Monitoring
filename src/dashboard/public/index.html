@@ -120,10 +120,13 @@
     <div class="tab-panel" id="tab-zero" role="tabpanel" aria-labelledby="tabbtn-zero" hidden>
     <section aria-labelledby="h-zero">
       <div class="section-head">
-        <h2 id="h-zero">$0 orders, last 5 days <span class="count" id="zero-count"></span></h2>
-        <label class="small"><input type="checkbox" id="zero-imported"> Include TikTok and other imported orders <span id="zero-hidden"></span></label>
+        <h2 id="h-zero"><span id="zero-title">$0 orders</span>, last 5 days <span class="count" id="zero-count"></span></h2>
+        <div class="seg" role="group" aria-label="Order source">
+          <button type="button" data-zero-source="storefront" class="on" aria-pressed="true">$0 orders <span class="muted" id="zero-n-storefront"></span></button>
+          <button type="button" data-zero-source="tiktok" aria-pressed="false">TikTok orders <span class="muted" id="zero-n-tiktok"></span></button>
+        </div>
       </div>
-      <p class="muted small">Storefront orders with a total of $0 or less, by local day. Cancelled orders are left out<span id="zero-cancelled"></span>. Customer emails are looked up live from SCAPI and never saved.</p>
+      <p class="muted small"><span id="zero-desc">Storefront orders with a total of $0 or less</span>, by local day. Cancelled orders are left out<span id="zero-cancelled"></span>. Customer emails are looked up live from SCAPI and never saved.</p>
       <div class="tiles" id="zero-days"></div>
       <div class="table-wrap"><table id="zero-orders"></table></div>
       <div class="pager small" id="zero-pager"></div>
