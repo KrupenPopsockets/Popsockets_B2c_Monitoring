@@ -78,6 +78,8 @@ export class Shop {
   private readonly addonPopover: Locator;
   private readonly addonPopoverClose: Locator;
   private readonly quickView: Locator;
+  private readonly checkoutOffer: Locator;
+  private readonly checkoutOfferDecline: Locator;
 
   constructor(private readonly page: Page) {
     this.errorPage = page.getByText('There was an error!');
@@ -108,6 +110,9 @@ export class Shop {
     this.addonPopover = page.locator('div.addon-popover__content');
     this.addonPopoverClose = page.locator('button.addon-popover__close-btn');
     this.quickView = page.locator('div.modal-dialog.quick-view-dialog');
+    // "Wait! Add one more at checkout-only prices" popup, shown over the open mini cart.
+    this.checkoutOffer = page.getByText(/add one more at checkout-only prices/i).filter({ visible: true }).first();
+    this.checkoutOfferDecline = page.getByText(/no thanks, i.m good for now/i).filter({ visible: true }).first();
   }
 
   // ---------- steps ----------
@@ -234,12 +239,43 @@ export class Shop {
   async goToCheckout() {
     await test.step('Go to checkout', async () => {
       await this.openMiniCart();
-      // An invisible Monetate cross-sell link sits on top of the button and swallows real clicks,
-      // so trigger the button's own click handler.
-      await this.miniCartCheckoutBtn.scrollIntoViewIfNeeded();
-      await this.miniCartCheckoutBtn.evaluate((el: HTMLElement) => el.click());
+      // The "checkout-only prices" popup can open over the mini cart, before or after the checkout
+      // click. Declining it may itself carry on to checkout; if not, click Checkout (again).
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        if (await this.closeCheckoutOffer(attempt === 1 ? 3000 : 0)) {
+          if (await this.reachedCheckout(10_000)) break;
+        }
+        await this.openMiniCart();
+        await this.clickMiniCartCheckout();
+        if (await this.reachedCheckout(5000)) break;
+      }
       await this.declineUpsell();
     });
+  }
+
+  /** The browser is on (or navigating to) the checkout page within ms. */
+  private async reachedCheckout(ms: number): Promise<boolean> {
+    return this.page.waitForURL(/\/checkout/, { waitUntil: 'commit', timeout: ms }).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  private async clickMiniCartCheckout() {
+    // An invisible Monetate cross-sell link sits on top of the button and swallows real clicks,
+    // so trigger the button's own click handler.
+    await this.miniCartCheckoutBtn.scrollIntoViewIfNeeded();
+    await this.miniCartCheckoutBtn.evaluate((el: HTMLElement) => el.click());
+  }
+
+  /** Closes the "Wait! Add one more at checkout-only prices" popup if it shows within waitMs. */
+  private async closeCheckoutOffer(waitMs: number): Promise<boolean> {
+    const shown = waitMs ? await visibleWithin(this.checkoutOfferDecline, waitMs) : await this.checkoutOfferDecline.isVisible();
+    if (!shown) return false;
+    await this.checkoutOfferDecline.click();
+    await this.checkoutOffer.waitFor({ state: 'hidden', timeout: 10_000 });
+    note('Popup closed', 'Checkout-only prices offer ("No thanks, I’m good for now")');
+    return true;
   }
 
   /** The checkout page has loaded and shows the guest email field, still empty. The journey ends here. */
