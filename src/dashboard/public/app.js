@@ -560,6 +560,8 @@ function showTab(name, { focus = false, updateHash = true } = {}) {
     $(`tab-${t}`).hidden = !on;
   }
   if (focus) $(`tabbtn-${name}`).focus();
+  // On a phone the tab bar scrolls sideways: keep the chosen tab in view.
+  $(`tabbtn-${name}`).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (updateHash && location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   // A chart drawn while its tab was hidden has no size; fit it now that it is visible.
   if (name === 'orders') chart?.resize();
@@ -583,6 +585,20 @@ document.querySelector('.tabs').addEventListener('keydown', (e) => {
 });
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1), { updateHash: false }));
 showTab(location.hash.slice(1) || 'overview', { updateHash: false });
+
+// ---------- phone tables ----------
+// On small screens each row of a "cards" table is shown as a card, with every cell
+// labelled by its column header (CSS reads the label from data-label).
+function labelCells(table) {
+  const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+  if (!heads.length) return;
+  for (const tr of table.querySelectorAll('tbody tr')) {
+    [...tr.cells].forEach((td, i) => { if (td.colSpan === 1 && heads[i]) td.dataset.label = heads[i]; });
+  }
+}
+for (const table of document.querySelectorAll('table.cards')) {
+  new MutationObserver(() => labelCells(table)).observe(table, { childList: true });
+}
 
 // ---------- load & events ----------
 async function load() {
