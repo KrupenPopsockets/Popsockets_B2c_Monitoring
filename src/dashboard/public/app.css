@@ -200,3 +200,47 @@ footer { text-align: center; padding: 0 16px 24px; }
 #zero-orders td.nowrap { white-space: nowrap; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; }
 .pager button[disabled] { opacity: 0.4; cursor: default; }
+.seg button { white-space: nowrap; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  /* Top bar: logo, status and theme button on one row; order lookup on the next; then the tabs. */
+  .topbar { gap: 8px 10px; padding: 8px 12px; }
+  .brand { gap: 8px; min-width: 0; }
+  #overall { font-size: 12px; padding: 2px 8px; min-width: 0; }
+  .topbar-right { order: 2; gap: 6px; }
+  #updated { display: none; }
+  .lookup { order: 3; flex: 1 1 100%; max-width: none; }
+  .lookup input { padding: 6px 8px; }
+  .tabs { order: 4; flex-basis: calc(100% + 24px); margin: 0 -12px -8px; padding: 0 6px; gap: 0; }
+  .tabs [role="tab"] { padding: 10px 10px; }
+
+  main { padding: 12px 10px 24px; gap: 12px; }
+  .tab-panel { gap: 12px; }
+  section { padding: 12px; border-radius: 8px; }
+  .section-head { flex-wrap: wrap; gap: 8px; }
+
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile { padding: 8px 10px; }
+  .tile .value { font-size: 18px; }
+  .checks { grid-template-columns: minmax(0, 1fr); }
+  .chart-box { height: 210px; }
+  .kv { grid-template-columns: 1fr; gap: 0; }
+  .kv dd { margin-bottom: 6px; }
+  dialog { padding: 12px 14px; width: calc(100vw - 16px); }
+
+  /* Wide tables become a stack of cards, one per row, each cell labelled by its column. */
+  table.cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: auto; }
+  table.cards tr { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+  table.cards td { position: relative; border: none; padding: 4px 0 4px 38%; text-align: left; min-height: 1.6em; overflow-wrap: anywhere; }
+  table.cards td::before { content: attr(data-label); position: absolute; left: 0; top: 5px; width: 35%; color: var(--text-2); font-size: 12px; font-weight: 600; line-height: 1.35; }
+  table.cards td:not([data-label]) { padding-left: 0; }
+  table.cards td:empty { display: none; }
+  table.cards td.empty { padding: 6px 0; }
+  table.cards tr:has(td.empty) { border: none; padding: 0; }
+  #zero-orders td.promo { max-width: none; }
+  #zero-orders td.nowrap { white-space: normal; }
+  #findings textarea, #findings select { min-width: 0; width: 100%; }
+  #findings textarea + button { margin-top: 4px; }
+}
